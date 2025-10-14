@@ -11,7 +11,7 @@ class ApplicationManager extends \Laravel\Reverb\ApplicationManager
     {
         $apps = $this->getApps();
 
-        info('Starting websocket for the following apps: ' . $apps->pluck('app_id')->implode(', '));
+        info('Starting websocket for the following apps: '.$apps->pluck('app_id')->implode(', '));
 
         return new ConfigApplicationProvider($apps);
     }

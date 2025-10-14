@@ -35,9 +35,9 @@ return [
             'options' => [
                 'tls' => [
                     'local_cert' => env('REVERB_SSL_LOCAL_CERT'),
-                    'local_pk'   => env('REVERB_SSL_LOCAL_PK'),
+                    'local_pk' => env('REVERB_SSL_LOCAL_PK'),
                     'verify_peer' => env('REVERB_SSL_VERIFY_PEER', true),
-                  ],
+                ],
             ],
             'max_request_size' => env('REVERB_MAX_REQUEST_SIZE', 10_000),
             'scaling' => [

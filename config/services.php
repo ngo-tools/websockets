@@ -18,4 +18,12 @@ return [
         'endpoint' => env('NGO_TOOLS_API_ENDPOINT'),
         'websocket-apps-key' => env('NGO_TOOLS_WEBSOCKET_APPS_API_KEY'),
     ],
+
+    'reverb' => [
+        'supervisor' => [
+            'daemon' => [
+                'name' => env('REVERB_SUPERVISOR_DAEMON_NAME'),
+            ],
+        ],
+    ],
 ];

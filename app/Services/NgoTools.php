@@ -10,7 +10,7 @@ class NgoTools
 
     public static function make()
     {
-        return new self();
+        return new self;
     }
 
     public function __construct()
@@ -24,8 +24,8 @@ class NgoTools
     {
         $response = $this->get('websocket-apps');
 
-        if($response->status() !== 200) {
-            throw new \Exception('Unable to get websocket-apps (HTTP status ' . $response->status() . ').');
+        if ($response->status() !== 200) {
+            throw new \Exception('Unable to get websocket-apps (HTTP status '.$response->status().').');
         }
 
         return $response->json();

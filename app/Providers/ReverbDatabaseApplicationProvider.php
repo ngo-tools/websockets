@@ -16,7 +16,7 @@ class ReverbDatabaseApplicationProvider implements ApplicationProvider
 
     public function findById(string $id): Application
     {
-        return $this->cacheApp('id', $id);
+        return $this->cacheApp('app_id', $id);
     }
 
     public function findByKey(string $key): Application

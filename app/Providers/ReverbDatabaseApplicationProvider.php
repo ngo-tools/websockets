@@ -6,6 +6,7 @@ use App\Services\NgoTools;
 use Illuminate\Support\Collection;
 use Laravel\Reverb\Application;
 use Laravel\Reverb\Contracts\ApplicationProvider;
+use Laravel\Reverb\Exceptions\InvalidApplication;
 
 class ReverbDatabaseApplicationProvider implements ApplicationProvider
 {
@@ -28,7 +29,12 @@ class ReverbDatabaseApplicationProvider implements ApplicationProvider
     {
         return cache()->rememberForever("app-{$field}-{$value}", function () use ($field, $value) {
             $app = collect(NgoTools::make()->getWebsocketApps())
-                ->firstWhere($field, $value);
+                ->firstWhere($field, $value)
+                ?? collect(config('reverb.apps.apps'))->firstWhere($field, $value);
+
+            if ($app === null) {
+                throw new InvalidApplication;
+            }
 
             $application = new Application(
                 id: $app['app_id'],

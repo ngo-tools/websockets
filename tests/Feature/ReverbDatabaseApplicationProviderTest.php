@@ -111,3 +111,83 @@ it('resolves the env app even when the registry does not contain it', function (
     expect($provider->findById('env-app-id')->id())->toBe('env-app-id')
         ->and($provider->findByKey('env-key')->key())->toBe('env-key');
 });
+
+it('fetches the app again once the cache ttl has passed and picks up changed origins', function () {
+    config(['ngo.websocket-apps-cache-ttl' => 300]);
+
+    Http::fakeSequence('*websocket-apps*')
+        ->push([registryApp(['allowed_origins' => ['old-slug.ngo.tools']])], 200)
+        ->push([registryApp(['allowed_origins' => ['new-slug.ngo.tools']])], 200);
+
+    $provider = new ReverbDatabaseApplicationProvider;
+
+    expect($provider->findByKey('app-key-1')->allowedOrigins())->toBe(['old-slug.ngo.tools']);
+
+    $this->travel(299)->seconds();
+    expect($provider->findByKey('app-key-1')->allowedOrigins())->toBe(['old-slug.ngo.tools']);
+    Http::assertSentCount(1);
+
+    $this->travel(2)->seconds();
+    expect($provider->findByKey('app-key-1')->allowedOrigins())->toBe(['new-slug.ngo.tools']);
+    Http::assertSentCount(2);
+});
+
+it('does not hit the registry per connection within the ttl', function () {
+    fakeRegistry([registryApp()]);
+
+    $provider = new ReverbDatabaseApplicationProvider;
+
+    foreach (range(1, 10) as $connection) {
+        $provider->findByKey('app-key-1');
+        $provider->findById('app-id-1');
+    }
+
+    Http::assertSentCount(2);
+});
+
+it('keeps one entry per app in all() when an app is refreshed', function () {
+    config(['ngo.websocket-apps-cache-ttl' => 300]);
+
+    Http::fakeSequence('*websocket-apps*')
+        ->push([registryApp(['allowed_origins' => ['old-slug.ngo.tools']])], 200)
+        ->push([registryApp(['allowed_origins' => ['new-slug.ngo.tools']])], 200)
+        ->push([registryApp(), registryApp(['app_id' => 'app-id-2', 'key' => 'app-key-2'])], 200);
+
+    $provider = new ReverbDatabaseApplicationProvider;
+    $provider->findByKey('app-key-1');
+
+    $this->travel(301)->seconds();
+    $provider->findByKey('app-key-1');
+    $provider->findByKey('app-key-2');
+
+    $apps = $provider->all();
+
+    expect($apps)->toHaveCount(2)
+        ->and($apps->map(fn (Application $app) => $app->id())->all())->toBe(['app-id-1', 'app-id-2'])
+        ->and($apps->first()->allowedOrigins())->toBe(['new-slug.ngo.tools']);
+});
+
+it('reads an allApps entry written by the previous forever cache', function () {
+    fakeRegistry([registryApp(['app_id' => 'app-id-2', 'key' => 'app-key-2'])]);
+
+    $legacy = new Application('app-id-1', 'app-key-1', 'secret', 60, 30, ['tenant.ngo.tools'], 10000, []);
+    Cache::forever('allApps', collect([$legacy]));
+
+    $provider = new ReverbDatabaseApplicationProvider;
+    $provider->findByKey('app-key-2');
+
+    expect($provider->all()->map(fn (Application $app) => $app->id())->all())->toBe(['app-id-1', 'app-id-2']);
+});
+
+it('ignores app entries left behind by the previous forever cache', function () {
+    fakeRegistry([registryApp(['allowed_origins' => ['new-slug.ngo.tools']])]);
+
+    $stale = new Application('app-id-1', 'app-key-1', 'secret', 60, 30, ['old-slug.ngo.tools'], 10000, []);
+    Cache::forever('app-key-app-key-1', $stale);
+    Cache::forever('app-app_id-app-id-1', $stale);
+
+    $provider = new ReverbDatabaseApplicationProvider;
+
+    expect($provider->findByKey('app-key-1')->allowedOrigins())->toBe(['new-slug.ngo.tools'])
+        ->and($provider->findById('app-id-1')->allowedOrigins())->toBe(['new-slug.ngo.tools']);
+});
